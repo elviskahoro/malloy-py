@@ -7,27 +7,29 @@ from typing import ClassVar as _ClassVar, Iterable as _Iterable, Mapping as _Map
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class ThirdPartyRequest(_message.Message):
-    __slots__ = []
+    __slots__ = ()
     def __init__(self) -> None: ...
 
 class ThirdPartyResponse(_message.Message):
-    __slots__ = ["message"]
+    __slots__ = ("message",)
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     message: str
     def __init__(self, message: _Optional[str] = ...) -> None: ...
 
 class CompileRequest(_message.Message):
-    __slots__ = ["type", "document", "references", "schema", "sql_block_schemas", "query", "named_query"]
+    __slots__ = ("type", "document", "references", "schema", "sql_block_schemas", "query", "named_query")
     class Type(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-        __slots__ = []
+        __slots__ = ()
         COMPILE: _ClassVar[CompileRequest.Type]
         REFERENCES: _ClassVar[CompileRequest.Type]
         TABLE_SCHEMAS: _ClassVar[CompileRequest.Type]
         SQL_BLOCK_SCHEMAS: _ClassVar[CompileRequest.Type]
+        CONNECTION_DIALECTS: _ClassVar[CompileRequest.Type]
     COMPILE: CompileRequest.Type
     REFERENCES: CompileRequest.Type
     TABLE_SCHEMAS: CompileRequest.Type
     SQL_BLOCK_SCHEMAS: CompileRequest.Type
+    CONNECTION_DIALECTS: CompileRequest.Type
     TYPE_FIELD_NUMBER: _ClassVar[int]
     DOCUMENT_FIELD_NUMBER: _ClassVar[int]
     REFERENCES_FIELD_NUMBER: _ClassVar[int]
@@ -45,7 +47,7 @@ class CompileRequest(_message.Message):
     def __init__(self, type: _Optional[_Union[CompileRequest.Type, str]] = ..., document: _Optional[_Union[CompileDocument, _Mapping]] = ..., references: _Optional[_Iterable[_Union[CompileDocument, _Mapping]]] = ..., schema: _Optional[str] = ..., sql_block_schemas: _Optional[_Iterable[_Union[SqlBlockSchema, _Mapping]]] = ..., query: _Optional[str] = ..., named_query: _Optional[str] = ...) -> None: ...
 
 class CompileResponse(_message.Message):
-    __slots__ = ["model", "sql"]
+    __slots__ = ("model", "sql")
     MODEL_FIELD_NUMBER: _ClassVar[int]
     SQL_FIELD_NUMBER: _ClassVar[int]
     model: str
@@ -53,7 +55,7 @@ class CompileResponse(_message.Message):
     def __init__(self, model: _Optional[str] = ..., sql: _Optional[str] = ...) -> None: ...
 
 class CompileDocument(_message.Message):
-    __slots__ = ["url", "content"]
+    __slots__ = ("url", "content")
     URL_FIELD_NUMBER: _ClassVar[int]
     CONTENT_FIELD_NUMBER: _ClassVar[int]
     url: str
@@ -61,7 +63,7 @@ class CompileDocument(_message.Message):
     def __init__(self, url: _Optional[str] = ..., content: _Optional[str] = ...) -> None: ...
 
 class TableSchema(_message.Message):
-    __slots__ = ["key", "connection", "table"]
+    __slots__ = ("key", "connection", "table")
     KEY_FIELD_NUMBER: _ClassVar[int]
     CONNECTION_FIELD_NUMBER: _ClassVar[int]
     TABLE_FIELD_NUMBER: _ClassVar[int]
@@ -71,21 +73,23 @@ class TableSchema(_message.Message):
     def __init__(self, key: _Optional[str] = ..., connection: _Optional[str] = ..., table: _Optional[str] = ...) -> None: ...
 
 class CompilerRequest(_message.Message):
-    __slots__ = ["type", "import_urls", "table_schemas", "sql_block", "connection", "prepared_result", "problems", "content"]
+    __slots__ = ("type", "import_urls", "table_schemas", "sql_block", "connection", "prepared_result", "problems", "connections", "content")
     class Type(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-        __slots__ = []
+        __slots__ = ()
         UNKNOWN: _ClassVar[CompilerRequest.Type]
         IMPORT: _ClassVar[CompilerRequest.Type]
         TABLE_SCHEMAS: _ClassVar[CompilerRequest.Type]
         SQL_BLOCK_SCHEMAS: _ClassVar[CompilerRequest.Type]
         COMPLETE: _ClassVar[CompilerRequest.Type]
         ERROR: _ClassVar[CompilerRequest.Type]
+        CONNECTION_DIALECTS: _ClassVar[CompilerRequest.Type]
     UNKNOWN: CompilerRequest.Type
     IMPORT: CompilerRequest.Type
     TABLE_SCHEMAS: CompilerRequest.Type
     SQL_BLOCK_SCHEMAS: CompilerRequest.Type
     COMPLETE: CompilerRequest.Type
     ERROR: CompilerRequest.Type
+    CONNECTION_DIALECTS: CompilerRequest.Type
     TYPE_FIELD_NUMBER: _ClassVar[int]
     IMPORT_URLS_FIELD_NUMBER: _ClassVar[int]
     TABLE_SCHEMAS_FIELD_NUMBER: _ClassVar[int]
@@ -93,6 +97,7 @@ class CompilerRequest(_message.Message):
     CONNECTION_FIELD_NUMBER: _ClassVar[int]
     PREPARED_RESULT_FIELD_NUMBER: _ClassVar[int]
     PROBLEMS_FIELD_NUMBER: _ClassVar[int]
+    CONNECTIONS_FIELD_NUMBER: _ClassVar[int]
     CONTENT_FIELD_NUMBER: _ClassVar[int]
     type: CompilerRequest.Type
     import_urls: _containers.RepeatedScalarFieldContainer[str]
@@ -101,11 +106,12 @@ class CompilerRequest(_message.Message):
     connection: str
     prepared_result: str
     problems: _containers.RepeatedScalarFieldContainer[str]
+    connections: _containers.RepeatedScalarFieldContainer[str]
     content: str
-    def __init__(self, type: _Optional[_Union[CompilerRequest.Type, str]] = ..., import_urls: _Optional[_Iterable[str]] = ..., table_schemas: _Optional[_Iterable[_Union[TableSchema, _Mapping]]] = ..., sql_block: _Optional[_Union[SqlBlock, _Mapping]] = ..., connection: _Optional[str] = ..., prepared_result: _Optional[str] = ..., problems: _Optional[_Iterable[str]] = ..., content: _Optional[str] = ...) -> None: ...
+    def __init__(self, type: _Optional[_Union[CompilerRequest.Type, str]] = ..., import_urls: _Optional[_Iterable[str]] = ..., table_schemas: _Optional[_Iterable[_Union[TableSchema, _Mapping]]] = ..., sql_block: _Optional[_Union[SqlBlock, _Mapping]] = ..., connection: _Optional[str] = ..., prepared_result: _Optional[str] = ..., problems: _Optional[_Iterable[str]] = ..., connections: _Optional[_Iterable[str]] = ..., content: _Optional[str] = ...) -> None: ...
 
 class SqlBlock(_message.Message):
-    __slots__ = ["name", "sql", "connection"]
+    __slots__ = ("name", "sql", "connection")
     NAME_FIELD_NUMBER: _ClassVar[int]
     SQL_FIELD_NUMBER: _ClassVar[int]
     CONNECTION_FIELD_NUMBER: _ClassVar[int]
@@ -115,7 +121,7 @@ class SqlBlock(_message.Message):
     def __init__(self, name: _Optional[str] = ..., sql: _Optional[str] = ..., connection: _Optional[str] = ...) -> None: ...
 
 class SqlBlockSchema(_message.Message):
-    __slots__ = ["name", "sql", "schema"]
+    __slots__ = ("name", "sql", "schema")
     NAME_FIELD_NUMBER: _ClassVar[int]
     SQL_FIELD_NUMBER: _ClassVar[int]
     SCHEMA_FIELD_NUMBER: _ClassVar[int]

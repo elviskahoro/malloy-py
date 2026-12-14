@@ -170,7 +170,7 @@ def map_field_types(schema: pd.DataFrame) -> List[Dict[str, Any]]:
     field = {"name": col_name}
     # TODO: add support for variant, object and array types similar to ts
     mapped_type = TYPE_MAP.get(field_type, {
-        "type": "unsupported",
+        "type": "sql native",
         "rawType": field_type
     })
     field |= mapped_type
@@ -190,6 +190,9 @@ class SnowflakeConnection(ConnectionInterface):
   def with_options(self, options: Dict[str, Any]) -> SnowflakeConnection:
     self._client_options = options
     return self
+
+  def get_dialect_name(self) -> str:
+    return "snowflake"
 
   def get_name(self) -> str:
     return self._name
@@ -217,21 +220,11 @@ OR concat(table_schema, '.', table_name) = '{table_name}'
 
     def to_struct_def(name: str, schema: pd.DataFrame):
       return {
-          "type": "struct",
+          "type": "sql_select",
           "name": name,
           "dialect": "snowflake",
-          "structSource": {
-              "type": "sql",
-              "method": "subquery",
-              "sqlBlock": {
-                  "name": name,
-                  "sql": sql,
-              },
-          },
-          "structRelationship": {
-              "type": "basetable",
-              "connectionName": self.get_name(),
-          },
+          "selectStr": sql,
+          "connection": self.get_name(),
           "fields": map_field_types(schema),
       }
 
@@ -254,17 +247,11 @@ AS
 
     def to_struct_def(name: str, schema: pd.DataFrame):
       return {
-          "type": "struct",
+          "type": "table",
           "name": name,
           "dialect": "snowflake",
-          "structSource": {
-              "type": "table",
-              "tablePath": name
-          },
-          "structRelationship": {
-              "type": "basetable",
-              "connectionName": self.get_name(),
-          },
+          "tablePath": name,
+          "connection": self.get_name(),
           "fields": map_field_types(schema),
       }
 

@@ -239,6 +239,13 @@ class Runtime():
         self._last_response = None
         return request
 
+      if (self._last_response.type ==
+          CompilerRequest.Type.CONNECTION_DIALECTS):
+        self._log.debug("  generating CONNECTION_DIALECTS request")
+        request = self._generate_connection_dialects_request()
+        self._last_response = None
+        return request
+
       if self._last_response.type == CompilerRequest.Type.SQL_BLOCK_SCHEMAS:
         self._log.debug("  generating SQL_BLOCK_SCHEMAS request")
         request = self._generate_sql_block_schemas_request()
@@ -339,8 +346,7 @@ class Runtime():
             connection_name, connection, tables)
         #TODO: Remove this when default connections go away
         for key in schemas["schemas"]:
-          schemas["schemas"][key]["structRelationship"][
-              "connectionName"] = orig_connection_name
+          schemas["schemas"][key]["connection"] = orig_connection_name
 
         combined_schemas["schemas"] = {
             **combined_schemas["schemas"],
@@ -351,6 +357,23 @@ class Runtime():
 
     request = CompileRequest(type=CompileRequest.Type.TABLE_SCHEMAS,
                              schema=json.dumps(combined_schemas))
+    self._log.debug(request)
+    return request
+
+  def _generate_connection_dialects_request(self):
+    """Tell the compiler which SQL dialect each requested connection speaks."""
+    dialects = {}
+    for requested_name in self._last_response.connections:
+      connection_name = requested_name
+      #TODO: Remove this when default connections go away
+      if connection_name == self.default_connection:
+        connection_name = self._connection_manager.get_default_connection_name()
+      connection = self._connection_manager.get_connection(connection_name)
+      if not connection:
+        raise MalloyRuntimeError(f"Unknown connection {connection_name}")
+      dialects[requested_name] = connection.get_dialect_name()
+    request = CompileRequest(type=CompileRequest.Type.CONNECTION_DIALECTS,
+                             schema=json.dumps({"dialects": dialects}))
     self._log.debug(request)
     return request
 

@@ -61,6 +61,9 @@ class DuckDbConnection(ConnectionInterface):
     self._con = None
     self._log.debug("DuckDbConnection(\"%s\") initialized", name)
 
+  def get_dialect_name(self) -> str:
+    return "duckdb"
+
   def get_name(self) -> str:
     return self._name
 
@@ -92,12 +95,9 @@ class DuckDbConnection(ConnectionInterface):
     con = self.get_connection()
     for (key, table_name) in tables:
       self._log.debug("Fetching %s", table_name)
-      # A schema-qualified name (information_schema.columns) is two identifiers;
-      # quoting it whole looks for a table literally named "a.b".
-      if re.fullmatch(r"\w+(\.\w+)+", table_name):
-        con.execute(f"DESCRIBE SELECT * FROM {table_name}")
-      else:
-        con.execute(f"DESCRIBE SELECT * FROM \"{table_name}\"")
+      # The compiler sends the canonical table path: already a SQL fragment
+      # (`a.b`, `"quoted"` or `'file.parquet'`), so it must not be quoted again.
+      con.execute(f"DESCRIBE SELECT * FROM {table_name}")
       schema["schemas"][key] = self._to_struct_def(table_name, con.fetchall())
     return schema
 
@@ -111,17 +111,11 @@ class DuckDbConnection(ConnectionInterface):
 
   def _to_struct_def(self, table, schema):
     return {
-        "type": "struct",
+        "type": "table",
         "name": table,
         "dialect": "duckdb",
-        "structSource": {
-            "type": "table",
-            "tablePath": table
-        },
-        "structRelationship": {
-            "type": "basetable",
-            "connectionName": self.get_name()
-        },
+        "tablePath": table,
+        "connection": self.get_name(),
         "fields": self._map_fields(schema)
     }
 
@@ -180,44 +174,39 @@ class DuckDbConnection(ConnectionInterface):
 
       if is_struct:
         sub_schema = self._string_to_schema(struct_match.group(1))
-        inner_struct_def = {
-            "type": "struct",
-            "name": name,
-            "dialect": "duckdb",
-            "structSource": {
-                "type": "nested" if is_array else "inline"
-            },
-            "structRelationship": {
-                "type": "nested" if is_array else "inline",
-                "fieldName": name,
-                "isArray": False,
-            },
-            "fields": self._map_fields(sub_schema),
-        }
-        fields.append(inner_struct_def)
+        sub_fields = self._map_fields(sub_schema)
+        if is_array:
+          fields.append({
+              "type": "array",
+              "join": "many",
+              "name": name,
+              "elementTypeDef": {
+                  "type": "record_element"
+              },
+              "fields": sub_fields,
+          })
+        else:
+          fields.append({
+              "type": "record",
+              "join": "one",
+              "name": name,
+              "fields": sub_fields,
+          })
       else:
         if field_type in self.TYPE_MAP:
           mapped_type = self.TYPE_MAP[field_type]
         else:
-          mapped_type = {"type": "unsupported", "rawType": field_type.lower()}
+          mapped_type = {"type": "sql native", "rawType": field_type.lower()}
         if is_array:
-          inner_struct_def = {
-              "type": "struct",
+          fields.append({
+              "type": "array",
+              "join": "many",
               "name": name,
-              "dialect": "duckdb",
-              "structSource": {
-                  "type": "nested"
-              },
-              "structRelationship": {
-                  "type": "nested",
-                  "fieldName": name,
-                  "isArray": True,
-              },
+              "elementTypeDef": dict(mapped_type),
               "fields": [{
-                  "name": "value",
+                  "name": "value"
               } | mapped_type],
-          }
-          fields.append(inner_struct_def)
+          })
         else:
           field |= mapped_type
           fields.append(field)
@@ -290,17 +279,10 @@ class DuckDbConnection(ConnectionInterface):
     con = self.get_connection()
     con.execute(f"DESCRIBE SELECT * FROM ({sql})")
     return {
-        "type": "struct",
+        "type": "sql_select",
         "dialect": "duckdb",
         "name": name,
-        "structSource": {
-            "type": "sql",
-            "method": "subquery",
-            # "sqlBlock": sqlRef,
-        },
-        "structRelationship": {
-            "type": "basetable",
-            "connectionName": self.get_name(),
-        },
+        "selectStr": sql,
+        "connection": self.get_name(),
         "fields": self._map_fields(con.fetchall()),
     }

@@ -43,6 +43,14 @@ class ConnectionInterface(metaclass=abc.ABCMeta):
   def get_name(self):
     raise NotImplementedError
 
+  def get_dialect_name(self) -> str:
+    """Name of the Malloy SQL dialect (ex: duckdb, standardsql, snowflake).
+
+    Not abstract so existing third-party connections still load; the compiler
+    needs it for any connection a model references.
+    """
+    raise NotImplementedError
+
   @abc.abstractmethod
   def get_schema_for_tables(self, tables: Sequence[Tuple[str, str]]):
     raise NotImplementedError

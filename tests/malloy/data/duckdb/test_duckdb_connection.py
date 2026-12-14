@@ -60,9 +60,9 @@ type_test_data = [
     ("decimal_col_1", "number", "float", None),
     ("boolean_col_1", "boolean", None, None),
     ("integer_col_1", "number", "integer", None),
-    ("array_col_1", "struct", "number", True),
-    ("struct_col_1", "struct", "number", False),
-    ("unsupported_col_1", "unsupported", "uuid", None),
+    ("array_col_1", "array", "number", True),
+    ("struct_col_1", "record", "number", False),
+    ("unsupported_col_1", "sql native", "uuid", None),
 ]
 
 
@@ -81,13 +81,23 @@ def test_maps_db_types(field_name, expected_type, expected_other_type,
   assert field["name"] == field_name
   assert field["type"] == expected_type
   if is_array is not None:
-    assert field["structRelationship"]["isArray"] == is_array
+    assert (field["join"] == "many") == is_array
     assert field["fields"][0]["type"] == expected_other_type
   elif expected_other_type is not None:
     if expected_type == "number":
       assert field["numberType"] == expected_other_type
     else:
       assert field["rawType"] == expected_other_type
+
+
+def test_describes_schema_qualified_table_unquoted():
+  duckdb = DuckDbConnection()
+  schema = duckdb.get_schema_for_tables([("k", "information_schema.columns")])
+  table = schema["schemas"]["k"]
+  assert table["type"] == "table"
+  assert table["tablePath"] == "information_schema.columns"
+  assert table["connection"] == "duckdb"
+  assert "column_name" in [f["name"] for f in table["fields"]]
 
 
 # Utility Methods

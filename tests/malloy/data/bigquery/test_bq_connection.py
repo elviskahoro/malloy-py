@@ -171,20 +171,15 @@ type_test_data = [
         "mode": "REPEATED"
     }, {
         "name": "string_array_1",
-        "type": "struct",
-        "dialect": "standardsql",
+        "type": "array",
+        "join": "many",
+        "elementTypeDef": {
+            "type": "string"
+        },
         "fields": [{
             "name": "value",
             "type": "string"
         }],
-        "structRelationship": {
-            "field": "string_array_1",
-            "isArray": True,
-            "type": "nested"
-        },
-        "structSource": {
-            "type": "nested"
-        }
     }),
     # RECORD
     ({
@@ -205,7 +200,8 @@ type_test_data = [
         }]
     }, {
         "name": "record_1",
-        "dialect": "standardsql",
+        "type": "record",
+        "join": "one",
         "fields": [{
             "name": "record_integer_1",
             "numberType": "integer",
@@ -214,13 +210,6 @@ type_test_data = [
             "name": "record_string_1",
             "type": "string"
         }],
-        "structRelationship": {
-            "type": "inline"
-        },
-        "structSource": {
-            "type": "inline"
-        },
-        "type": "struct"
     })
 ]
 

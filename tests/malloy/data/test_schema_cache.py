@@ -37,7 +37,7 @@ query: airports -> {
                 group_by: state
                 aggregate: airport_count
             }"""
-tables = [("duckdb:data/airports.parquet", "data/airports.parquet")]
+tables = [("duckdb:'data/airports.parquet'", "'data/airports.parquet'")]
 
 
 def test_saves_schema_to_cache():
@@ -46,7 +46,7 @@ def test_saves_schema_to_cache():
   sc.get_schema_for_tables("duckdb", connection, tables)
   # pylint: disable=protected-access
   cache = sc._schema_cache
-  assert cache["duckdb"]["duckdb:data/airports.parquet"] is not None
+  assert cache["duckdb"]["duckdb:'data/airports.parquet'"] is not None
 
 
 def test_gets_saved_schema():
@@ -55,5 +55,5 @@ def test_gets_saved_schema():
   sc.get_schema_for_tables("duckdb", connection, tables)
   # pylint: disable=protected-access
   [cache, uncached_tables] = sc._get_cached_schema("duckdb", tables)
-  assert cache["schemas"]["duckdb:data/airports.parquet"] is not None
+  assert cache["schemas"]["duckdb:'data/airports.parquet'"] is not None
   assert len(uncached_tables) == 0

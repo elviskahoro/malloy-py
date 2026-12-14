@@ -53,6 +53,9 @@ class BigQueryConnection(ConnectionInterface):
         "client_info": client_info.ClientInfo(user_agent=MALLOY_USER_AGENT)
     }
 
+  def get_dialect_name(self) -> str:
+    return "standardsql"
+
   def get_name(self) -> str:
     return self._name
 
@@ -79,22 +82,15 @@ class BigQueryConnection(ConnectionInterface):
     query_job = self.get_client().query(sql, job_config=job_config)
     return {
         "type":
-            "struct",
+            "sql_select",
         "name":
             name,
         "dialect":
             "standardsql",
-        "structSource": {
-            "type": "sql",
-            "method": "subquery",
-            "sqlBlock": {
-                "sql": sql,
-            },
-        },
-        "structRelationship": {
-            "type": "basetable",
-            "connectionName": self.get_name(),
-        },
+        "selectStr":
+            sql,
+        "connection":
+            self.get_name(),
         # TODO: Fix protected-access when alternative available
         # pylint: disable=protected-access
         "fields":
@@ -103,99 +99,59 @@ class BigQueryConnection(ConnectionInterface):
 
   def _to_struct_def(self, table, schema):
     return {
-        "type": "struct",
+        "type": "table",
         "name": table,
         "dialect": "standardsql",
-        "structSource": {
-            "type": "table",
-            "tablePath": table
-        },
-        "structRelationship": {
-            "type": "basetable",
-            "connectionName": self.get_name(),
-        },
+        "tablePath": table,
+        "connection": self.get_name(),
         "fields": self._map_schema(schema)
     }
 
-  def _to_array_struct_def(self, name):
-    return {
-        "type": "struct",
-        "name": name,
-        "dialect": "standardsql",
-        "structSource": {
-            "type": "nested"
-        },
-        "structRelationship": {
-            "type": "nested",
-            "field": name,
-            "isArray": True,
-        },
-    }
-
-  def _to_inner_struct_def(self, name, mode):
-    return {
-        "type": "struct",
-        "dialect": "standardsql",
-        "structSource": {
-            "type": "nested"
-        } if mode == "REPEATED" else {
-            "type": "inline"
-        },
-        "structRelationship": {
-            "type": "nested",
-            "fieldName": name,
-            "isArray": False
-        } if mode == "REPEATED" else {
-            "type": "inline"
-        },
-    }
+  def _map_one(self, name, field_type, mode, sub_fields):
+    """Maps one BigQuery column to a Malloy field definition."""
+    field = {"name": name}
+    is_struct = field_type in ["STRUCT", "RECORD"]
+    repeated = mode == "REPEATED"
+    if is_struct:
+      if repeated:
+        field |= {
+            "type": "array",
+            "join": "many",
+            "elementTypeDef": {
+                "type": "record_element"
+            },
+            "fields": sub_fields(),
+        }
+      else:
+        field |= {"type": "record", "join": "one", "fields": sub_fields()}
+    elif field_type in self.TYPE_MAP:
+      if repeated:
+        value = {"name": "value"} | self.TYPE_MAP[field_type]
+        field |= {
+            "type": "array",
+            "join": "many",
+            "elementTypeDef": dict(self.TYPE_MAP[field_type]),
+            "fields": [value],
+        }
+      else:
+        field |= self.TYPE_MAP[field_type]
+    else:
+      field["type"] = "sql native"
+      field["rawType"] = field_type.lower()
+    return field
 
   def _map_schema(self, schema):
-    fields = []
-    for metadata in schema:
-      field = {"name": metadata.name}
-      is_struct = metadata.field_type in ["STRUCT", "RECORD"]
-      if metadata.mode == "REPEATED" and not is_struct:
-        if metadata.field_type in self.TYPE_MAP:
-          field |= self._to_array_struct_def(metadata.name)
-          malloy_type = {"name": "value"}
-          malloy_type |= self.TYPE_MAP[metadata.field_type]
-          field["fields"] = [malloy_type]
-      elif is_struct:
-        field |= self._to_inner_struct_def(metadata.name, metadata.mode)
-        field["fields"] = self._map_schema(metadata.fields)
-      elif metadata.field_type in self.TYPE_MAP:
-        field |= self.TYPE_MAP[metadata.field_type]
-      else:
-        field["type"] = "sql native"
-        field["rawType"] = metadata.field_type.lower()
-      fields.append(field)
-
-    return fields
+    return [
+        self._map_one(m.name, m.field_type, m.mode,
+                      lambda m=m: self._map_schema(m.fields)) for m in schema
+    ]
 
   def _map_sql_block_schema(self, schema):
-    fields = []
-    for schema_field in schema["fields"]:
-      field = {"name": schema_field["name"]}
-      is_struct = schema_field["type"] in ["STRUCT", "RECORD"]
-      if schema_field["mode"] == "REPEATED" and not is_struct:
-        if schema_field["type"] in self.TYPE_MAP:
-          field |= self._to_array_struct_def(schema_field["name"])
-          malloy_type = {"name": "value"}
-          malloy_type |= self.TYPE_MAP[schema_field["type"]]
-          field["fields"] = [malloy_type]
-      elif schema_field["type"] in ["STRUCT", "RECORD"]:
-        field |= self._to_inner_struct_def(schema_field["name"],
-                                           schema_field["mode"])
-        field["fields"] = self._map_sql_block_schema(schema_field)
-      elif schema_field["type"] in self.TYPE_MAP:
-        field |= self.TYPE_MAP[schema_field["type"]]
-      else:
-        field["type"] = "sql native"
-        field["rawType"] = schema_field["type"].lower()
-      fields.append(field)
-
-    return fields
+    return [
+        self._map_one(f["name"], f["type"], f.get("mode"),
+                      lambda f=f: self._map_sql_block_schema(f))
+        for f in schema["fields"]
+    ]
 
   TYPE_MAP = {
       "DATE": {
